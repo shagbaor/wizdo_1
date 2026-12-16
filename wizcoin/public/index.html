@@ -137,19 +137,53 @@
 
     <section class="section" id="tokenomics">
       <div class="container">
-        <div class="eyebrow reveal">02 · Tokenomics</div>
-        <h2 class="section-title reveal">Built for <span class="serif">the</span> <span class="gradient-text">miners.</span></h2>
+        <div class="section-head">
+          <div>
+            <div class="eyebrow reveal">02 · Tokenomics</div>
+            <h2 class="section-title reveal">Fixed supply. <span class="serif">Real</span> <span class="gradient-text">scarcity.</span></h2>
+          </div>
+          <p class="muted reveal head-note">Live numbers, straight from the mining ledger.</p>
+        </div>
+
         <div class="token-wrap">
           <div class="donut-card glass reveal">
-            <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="Planned allocation chart">
+            <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="Token allocation chart">
               <circle cx="60" cy="60" r="46" stroke="rgba(255,255,255,.06)"/>
               <g id="donut-segs" transform="rotate(-90 60 60)"></g>
-              <text x="60" y="58" text-anchor="middle" font-size="13">1B</text>
-              <text x="60" y="72" text-anchor="middle" font-size="6" fill="rgba(242,242,238,.46)" style="font-family:var(--mono);font-weight:400;letter-spacing:.1em">TOTAL SUPPLY</text>
+              <text x="60" y="58" text-anchor="middle" font-size="13" id="donut-total">1B</text>
+              <text x="60" y="72" text-anchor="middle" font-size="5.6" fill="rgba(242,242,238,.46)" style="font-family:var(--mono);font-weight:400;letter-spacing:.1em">MAX SUPPLY</text>
             </svg>
           </div>
           <ul class="alloc glass reveal" style="--d:.08s" id="alloc"></ul>
         </div>
+
+        <div class="grid-3 live-econ">
+          <article class="feature glass reveal">
+            <span class="feature-no">MINING POOL</span>
+            <div class="econ-big"><span id="tk-mined">0</span><small> / <span id="tk-pool">600M</span></small></div>
+            <div class="meter"><i id="tk-mined-bar"></i></div>
+            <p>Every mined coin comes out of this pool. When it's empty, mining stops. No new $WIZ, ever.</p>
+          </article>
+          <article class="feature glass reveal" style="--d:.08s">
+            <span class="feature-no">HALVING · EPOCH <span id="tk-epoch">0</span></span>
+            <div class="econ-big"><span id="tk-rate">12</span><small> WIZ/hr base</small></div>
+            <div class="meter"><i id="tk-halving-bar"></i></div>
+            <p id="tk-halving-note">Rewards halve each time the unmined pool halves. Early miners earn the most.</p>
+          </article>
+          <article class="feature glass reveal" style="--d:.16s">
+            <span class="feature-no">BURNED FOREVER</span>
+            <div class="econ-big"><span id="tk-burned">0</span><small> WIZ</small></div>
+            <div class="meter burn"><i id="tk-burn-bar"></i></div>
+            <p>Half of every rig upgrade is burned. The other half goes back into the mining pool.</p>
+          </article>
+        </div>
+
+        <ul class="rules glass reveal">
+          <li><b>Hard cap</b><span>1,000,000,000 $WIZ. The site's ledger can't pay out more than its pool.</span></li>
+          <li><b>Halvings</b><span>The base rate halves at 300M, 450M, 525M … mined. Mining slows, then ends.</span></li>
+          <li><b>Burn</b><span>50% of upgrade spending is destroyed, so max supply only goes down.</span></li>
+          <li><b>Capped bonuses</b><span>Welcome and referral bonuses come from a 50M slice of the community pool and stop when it's gone.</span></li>
+        </ul>
       </div>
     </section>
 

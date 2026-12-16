@@ -10,6 +10,10 @@ It uses the Wizdo portfolio's design (glass panels, acid-lime accent, chrome typ
 - **Referrals**: each friend who signs up with your code adds +3 WIZ/hr; they get +50 WIZ.
 - **Leaderboard** and live stats.
 
+- **Tokenomics**: 1B fixed supply. Mining pays from a 600M pool that halves its rate each time
+  the unmined pool halves, upgrades burn 50% and recycle 50%, and bonuses come from a capped 50M pool.
+  See [TOKENOMICS.md](TOKENOMICS.md).
+
 Balances are off-chain points stored in SQLite.
 
 ## Run
@@ -27,8 +31,9 @@ Environment variables: `PORT` (default 3000), `DB_FILE` (default `data/wizcoin.d
 
 ## Tuning
 
-Rates, session length, costs and bonuses are in `RULES` at the top of `server.js`.
-The tokenomics chart on the landing page is in `public/landing.js` (`ALLOC`).
+Rates, session length, costs and bonuses are in `RULES` at the top of `server.js`;
+supply, allocations, the bonus pool and the burn share are in `TOKENOMICS` next to it.
+The landing page reads them live from `GET /api/tokenomics`.
 
 ## Files
 

@@ -32,6 +32,8 @@
     $("#rank").textContent = "#" + u.rank;
     $("#k-min").textContent = fmt(u.rate / 60, 3);
     $("#k-day").textContent = fmt(u.rate * 24, 0);
+    $("#epoch").textContent = u.epoch == null ? "end" : u.epoch;
+    $("#mult").textContent = "×" + (u.multiplier >= 1 ? 1 : u.multiplier);
 
     const mining = !!u.mining;
     $("#nav-pulse").classList.toggle("off", !mining);
@@ -146,8 +148,14 @@
     if (refreshing) return;
     refreshing = true;
     try {
-      const [u, b] = await Promise.all([api("/api/me"), api("/api/leaderboard?limit=20")]);
+      const [u, b, t] = await Promise.all([api("/api/me"), api("/api/leaderboard?limit=20"), api("/api/tokenomics")]);
       load(u);
+      const h = t.mining.halving, pct = h ? Math.round(h.progress * 100) : 100;
+      $("#halving-pct").textContent = pct + "%";
+      $("#halving-bar").style.setProperty("--w", pct + "%");
+      $("#halving-note").textContent = h
+        ? `Rates halve when ${WIZ.compact(h.nextAtRemaining)} WIZ are left in the pool. ${WIZ.compact(t.mining.remaining)} left now.`
+        : "The mining pool is empty. All $WIZ has been mined.";
       $("#board-body").innerHTML = leaderboardRows(b.leaders, u.username);
     } catch (e) {
       if (e.status === 401) return location.replace("/login");

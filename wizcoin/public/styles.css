@@ -285,3 +285,23 @@
 @media (hover: hover) {
   .feature:hover::after, .panel:hover::after, .board:hover::after, .donut-card:hover::after, .alloc:hover::after { opacity: 1; }
 }
+
+/* ---------- Live tokenomics ---------- */
+.live-econ { margin-top: 16px; }
+.live-econ .feature { min-height: 0; }
+.econ-big { margin-top: 18px; font-family: var(--display); font-weight: 700; font-size: clamp(34px, 4vw, 46px); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.econ-big small { font-size: 15px; font-weight: 500; color: var(--text-3); letter-spacing: 0; }
+.meter { margin-top: 18px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.07); overflow: hidden; }
+.meter i { display: block; height: 100%; width: max(var(--w, 0%), 4px); border-radius: inherit; background: var(--accent); box-shadow: 0 0 12px rgba(var(--accent-rgb), .5); transition: width 1.2s var(--ease); }
+.meter.burn i { background: linear-gradient(90deg, #ff9b5c, #ff5c3a); box-shadow: 0 0 12px rgba(255, 110, 60, .5); }
+.live-econ .feature p { margin-top: 16px; }
+.rules { margin-top: 16px; border-radius: var(--r-md); padding: 8px 28px; display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 40px; }
+.rules li { position: relative; z-index: 2; display: grid; gap: 4px; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+.rules li:nth-last-child(-n+2) { border-bottom: 0; }
+.rules b { font-family: var(--display); font-size: 17px; letter-spacing: -0.02em; }
+.rules b::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 10px; vertical-align: 3px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.rules span { color: var(--text-2); font-size: 14px; }
+@media (max-width: 860px) {
+  .rules { grid-template-columns: 1fr; }
+  .rules li:nth-last-child(2) { border-bottom: 1px solid rgba(255,255,255,.07); }
+}

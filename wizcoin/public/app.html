@@ -87,6 +87,7 @@
                 <span class="pill"><svg class="icon accent" style="width:15px;height:15px"><use href="#i-bolt"/></svg><b id="rate">0</b> WIZ/hr</span>
                 <span class="pill"><svg class="icon" style="width:15px;height:15px"><use href="#i-clock"/></svg><b id="timer">--:--:--</b> left</span>
                 <span class="pill"><svg class="icon" style="width:15px;height:15px"><use href="#i-trophy"/></svg>Rank <b id="rank">#–</b></span>
+                <span class="pill" title="Rewards halve each time the unmined pool halves"><svg class="icon" style="width:15px;height:15px"><use href="#i-star4"/></svg>Epoch <b id="epoch">0</b> <span id="mult">×1</span></span>
               </div>
               <div class="miner-actions">
                 <button class="btn btn-primary btn-xl magnetic" id="mine-btn" type="button"><svg class="icon"><use href="#i-pick"/></svg> <span>Start mining</span></button>
@@ -106,7 +107,10 @@
             <div class="kpi"><small>Per minute</small><b id="k-min">0</b></div>
             <div class="kpi"><small>Per day*</small><b id="k-day">0</b></div>
           </div>
-          <p class="hint">*If you restart a session every 6 hours.</p>
+          <p class="hint">*If you restart a session every 6 hours, at today's halving rate.</p>
+          <div class="panel-title" style="margin-top:22px">Next halving <span id="halving-pct">0%</span></div>
+          <div class="meter"><i id="halving-bar"></i></div>
+          <p class="hint" id="halving-note">Rewards halve each time the unmined pool halves.</p>
         </section>
 
         <!-- Rig -->
@@ -115,6 +119,7 @@
           <div class="rig-level"><b id="rig-lv">0</b><span>/ <span id="rig-max">20</span> level</span></div>
           <div class="rig-bars" id="rig-bars"></div>
           <p class="rig-next" id="rig-next"></p>
+          <p class="hint">Upgrades are paid in $WIZ: half is burned forever, half goes back into the mining pool.</p>
           <button class="btn btn-primary magnetic" id="upgrade-btn" type="button"><svg class="icon"><use href="#i-bolt"/></svg> <span>Upgrade rig</span></button>
         </section>
 

@@ -22,8 +22,34 @@ const RULES = {
   referredBonus: 50_000,               // extra 50 WIZ when joining with a code
 };
 
-const rateFor = (u) =>
+/* ---------------------------------------------------------------
+   Tokenomics: a fixed 1B supply. Everything the site pays out is
+   drawn from a capped pool, so balances can never exceed supply.
+   --------------------------------------------------------------- */
+const WIZ = 1000; // milli-WIZ per WIZ
+const TOKENOMICS = {
+  totalSupply: 1_000_000_000 * WIZ,
+  allocations: [
+    { key: "mining",    label: "Mining rewards",       pct: 60, note: "Paid out to miners, halving every time the pool halves" },
+    { key: "liquidity", label: "Liquidity",            pct: 20, note: "Paired at launch, LP tokens locked for 12 months" },
+    { key: "community", label: "Community & airdrops", pct: 15, note: "Welcome and referral bonuses, campaigns, creators" },
+    { key: "team",      label: "Team",                 pct: 5,  note: "6-month cliff, then 12-month linear vest" },
+  ],
+  bonusPool: 50_000_000 * WIZ,  // the part of the community pool this site may pay as bonuses
+  burnShare: 0.5,               // share of upgrade spending burned forever; the rest refills the mining pool
+};
+TOKENOMICS.miningPool = TOKENOMICS.totalSupply * 0.60;
+
+/* Halving: the epoch goes up by one each time the unmined pool halves. */
+function emission(remaining, pool = TOKENOMICS.miningPool) {
+  if (remaining <= 0) return { epoch: null, multiplier: 0 };
+  const epoch = Math.max(0, Math.floor(Math.log2(pool / remaining)));
+  return { epoch, multiplier: Math.pow(2, -epoch) };
+}
+
+const rawRate = (u) =>
   Math.round(RULES.baseRate * (1 + RULES.rigBoost * u.rig_level)) + RULES.referralRate * u.referrals;
+const rateFor = (u, multiplier = 1) => Math.floor(rawRate(u) * multiplier);
 const upgradeCost = (level) => Math.round(RULES.rigBaseCost * Math.pow(RULES.rigCostGrowth, level) / 1000) * 1000;
 
 /* ---------------------------------------------------------------
@@ -54,6 +80,9 @@ function openDb(file) {
       expires_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_users_balance ON users(balance DESC);
+    -- Supply ledger (milli-WIZ). Invariant: SUM(users.balance) = mined + bonuses - burned - recycled
+    CREATE TABLE IF NOT EXISTS ledger (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+    INSERT OR IGNORE INTO ledger (key, value) VALUES ('mined', 0), ('bonuses', 0), ('burned', 0), ('recycled', 0);
   `);
   return db;
 }
@@ -98,7 +127,8 @@ function makeLimiter(max, windowMs) {
 /* ---------------------------------------------------------------
    App
    --------------------------------------------------------------- */
-function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = () => Date.now(), secureCookies = false } = {}) {
+function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = () => Date.now(), secureCookies = false, tokenomics = {} } = {}) {
+  const T = { ...TOKENOMICS, ...tokenomics }; // tests pass a tiny pool
   if (dbFile !== ":memory:") fs.mkdirSync(path.dirname(dbFile), { recursive: true });
   const db = openDb(dbFile);
   const authLimit = makeLimiter(20, 10 * 60 * 1000);
@@ -123,7 +153,23 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
                               COALESCE(SUM(mine_ends IS NOT NULL AND mine_ends > ?), 0) AS active
                        FROM users`),
     rank: db.prepare("SELECT COUNT(*) + 1 AS rank FROM users WHERE balance > ?"),
+    ledger: db.prepare("SELECT key, value FROM ledger"),
+    bump: db.prepare("UPDATE ledger SET value = value + ? WHERE key = ?"),
+    holders: db.prepare("SELECT COALESCE(SUM(balance), 0) AS total FROM users"),
   };
+
+  /* ---------- Supply ledger ---------- */
+  function economy() {
+    const l = Object.fromEntries(q.ledger.all().map((r) => [r.key, r.value]));
+    const poolRemaining = Math.max(0, T.miningPool + l.recycled - l.mined);
+    return { ...l, poolRemaining, bonusRemaining: Math.max(0, T.bonusPool - l.bonuses), ...emission(poolRemaining, T.miningPool) };
+  }
+  /* Pay a bonus from the capped bonus pool. Returns what was actually paid. */
+  function payBonus(amount) {
+    const paid = Math.min(amount, economy().bonusRemaining);
+    if (paid > 0) q.bump.run(paid, "bonuses");
+    return paid;
+  }
 
   const tx = (fn) => {
     db.exec("BEGIN IMMEDIATE");
@@ -135,7 +181,10 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
   function settle(u, t = now()) {
     if (u.mine_ends == null) return u;
     const upTo = Math.min(t, u.mine_ends);
-    const earned = Math.floor((rateFor(u) * Math.max(0, upTo - u.settled_at)) / 3_600_000);
+    const eco = economy();
+    const earned = Math.min(eco.poolRemaining,
+      Math.floor((rateFor(u, eco.multiplier) * Math.max(0, upTo - u.settled_at)) / 3_600_000));
+    if (earned > 0) q.bump.run(earned, "mined");
     u.balance += earned;
     u.settled_at = upTo;
     if (t >= u.mine_ends) { u.mine_started = null; u.mine_ends = null; u.settled_at = null; }
@@ -145,15 +194,18 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
 
   function view(u) {
     const t = now();
+    const eco = economy();
     const cost = u.rig_level >= RULES.maxRigLevel ? null : upgradeCost(u.rig_level);
     return {
       username: u.username,
       balance: u.balance / 1000,
-      rate: rateFor(u) / 1000,
+      rate: rateFor(u, eco.multiplier) / 1000,
+      epoch: eco.epoch,
+      multiplier: eco.multiplier,
       rigLevel: u.rig_level,
       maxRigLevel: RULES.maxRigLevel,
       upgradeCost: cost == null ? null : cost / 1000,
-      nextRate: cost == null ? null : rateFor({ ...u, rig_level: u.rig_level + 1 }) / 1000,
+      nextRate: cost == null ? null : rateFor({ ...u, rig_level: u.rig_level + 1 }, eco.multiplier) / 1000,
       referrals: u.referrals,
       refCode: u.ref_code,
       rank: q.rank.get(u.balance).rank,
@@ -214,7 +266,7 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
       const passHash = hashPassword(password);
       const id = tx(() => {
         let code; do { code = newRefCode(); } while (q.userByRef.get(code));
-        const bonus = RULES.signupBonus + (referrer ? RULES.referredBonus : 0);
+        const bonus = payBonus(RULES.signupBonus + (referrer ? RULES.referredBonus : 0));
         const r = q.insertUser.run(username, passHash, code, referrer ? referrer.id : null, bonus, now());
         if (referrer) {
           settle(q.userById.get(referrer.id));   // lock in earnings at the old rate first
@@ -228,7 +280,7 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
     "POST /api/login": async (req, res, body) => {
       const u = q.userByName.get(String(body.username || "").trim());
       if (!u || !verifyPassword(String(body.password || ""), u.pass_hash)) return fail(res, 401, "Wrong username or password.");
-      startSession(res, u.id, 200, view(settle(u)));
+      startSession(res, u.id, 200, view(tx(() => settle(u))));
     },
 
     "POST /api/logout": async (req, res) => {
@@ -266,6 +318,9 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
         if (u.balance < cost) return `You need ${cost / 1000} WIZ for this upgrade.`;
         u.balance -= cost;
         u.rig_level += 1;
+        const burn = Math.floor(cost * T.burnShare);
+        q.bump.run(burn, "burned");
+        q.bump.run(cost - burn, "recycled");
         q.saveMining.run(u.balance, u.mine_started, u.mine_ends, u.settled_at, u.id);
         q.setRig.run(u.rig_level, u.id);
         return null;
@@ -284,10 +339,34 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
 
     "GET /api/stats": async (req, res) => {
       const s = q.stats.get(now());
-      send(res, 200, { miners: s.miners, mined: s.mined / 1000, active: s.active, baseRate: RULES.baseRate / 1000, sessionHours: RULES.sessionMs / 3_600_000 });
+      const eco = economy();
+      send(res, 200, { miners: s.miners, mined: s.mined / 1000, active: s.active,
+        baseRate: rateFor({ rig_level: 0, referrals: 0 }, eco.multiplier) / 1000, epoch: eco.epoch, sessionHours: RULES.sessionMs / 3_600_000 });
+    },
+
+    "GET /api/tokenomics": async (req, res) => {
+      const eco = economy();
+      const w = (n) => n / WIZ;
+      // The next halving happens when the unmined pool falls to half of this epoch's starting size.
+      let halving = null;
+      if (eco.epoch != null) {
+        const from = T.miningPool / Math.pow(2, eco.epoch), to = from / 2;
+        halving = { nextAtRemaining: w(to), progress: Math.min(1, Math.max(0, (from - eco.poolRemaining) / (from - to))) };
+      }
+      send(res, 200, {
+        totalSupply: w(T.totalSupply),
+        maxSupply: w(T.totalSupply - eco.burned),
+        circulating: w(q.holders.get().total),
+        allocations: T.allocations.map((a) => ({ ...a, amount: w(T.totalSupply * a.pct / 100) })),
+        mining: { pool: w(T.miningPool), mined: w(eco.mined), recycled: w(eco.recycled), remaining: w(eco.poolRemaining),
+                  epoch: eco.epoch, multiplier: eco.multiplier, baseRate: rateFor({ rig_level: 0, referrals: 0 }, eco.multiplier) / 1000, halving },
+        bonuses: { pool: w(T.bonusPool), paid: w(eco.bonuses), remaining: w(eco.bonusRemaining) },
+        burned: w(eco.burned),
+        burnShare: T.burnShare,
+      });
     },
   };
-  const publicRoutes = new Set(["POST /api/signup", "POST /api/login", "POST /api/logout", "GET /api/leaderboard", "GET /api/stats"]);
+  const publicRoutes = new Set(["POST /api/signup", "POST /api/login", "POST /api/logout", "GET /api/leaderboard", "GET /api/stats", "GET /api/tokenomics"]);
 
   /* ---------- Static files ---------- */
   const PUBLIC = path.join(__dirname, "public");
@@ -359,7 +438,7 @@ function createApp({ dbFile = path.join(__dirname, "data", "wizcoin.db"), now = 
   });
 }
 
-module.exports = { createApp, RULES, rateFor, upgradeCost };
+module.exports = { createApp, RULES, TOKENOMICS, emission, rateFor, upgradeCost };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
