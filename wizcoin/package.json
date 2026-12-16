@@ -1,0 +1,12 @@
+{
+  "name": "wizcoin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "$WIZ meme coin site: accounts, mining sessions, rig upgrades, referrals and a leaderboard.",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}
